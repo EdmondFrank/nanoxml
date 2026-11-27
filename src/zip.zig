@@ -243,7 +243,7 @@ pub fn writeStoredZip(gpa: std.mem.Allocator, files: []const TestFile) ![]u8 {
 
     for (files) |f| {
         try offsets.append(gpa, buf.items.len);
-        var hdr: [30]u8 = [_]u8{0} ** 30;
+        var hdr: [30]u8 = @splat(0);
         std.mem.writeInt(u32, hdr[0..4], local_sig, .little);
         std.mem.writeInt(u16, hdr[4..6], 20, .little);
         std.mem.writeInt(u32, hdr[14..18], std.hash.Crc32.hash(f.data), .little);
@@ -257,7 +257,7 @@ pub fn writeStoredZip(gpa: std.mem.Allocator, files: []const TestFile) ![]u8 {
 
     const cd_start = buf.items.len;
     for (files, offsets.items) |f, off| {
-        var hdr: [46]u8 = [_]u8{0} ** 46;
+        var hdr: [46]u8 = @splat(0);
         std.mem.writeInt(u32, hdr[0..4], central_sig, .little);
         std.mem.writeInt(u16, hdr[4..6], 20, .little);
         std.mem.writeInt(u16, hdr[6..8], 20, .little);
@@ -271,7 +271,7 @@ pub fn writeStoredZip(gpa: std.mem.Allocator, files: []const TestFile) ![]u8 {
     }
     const cd_size = buf.items.len - cd_start;
 
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
     std.mem.writeInt(u16, eocd[8..10], @intCast(files.len), .little);
     std.mem.writeInt(u16, eocd[10..12], @intCast(files.len), .little);
@@ -309,7 +309,7 @@ test "deflate roundtrip via flate.Compress" {
 
     // Compress a payload with std's deflate, wrap it in a zip by hand, read back.
     const payload =
-        "<root>" ++ ("<item attr=\"value\">repetitive text for deflate</item>" ** 50) ++ "</root>";
+        "<root>" ++ repeatStr("<item attr=\"value\">repetitive text for deflate</item>", 50) ++ "</root>";
 
     var compressed: std.Io.Writer.Allocating = try .initCapacity(gpa, 4096);
     defer compressed.deinit();
@@ -321,7 +321,7 @@ test "deflate roundtrip via flate.Compress" {
 
     var buf: std.ArrayList(u8) = .empty;
     defer buf.deinit(gpa);
-    var hdr: [30]u8 = [_]u8{0} ** 30;
+    var hdr: [30]u8 = @splat(0);
     std.mem.writeInt(u32, hdr[0..4], local_sig, .little);
     std.mem.writeInt(u16, hdr[8..10], 8, .little); // deflate
     std.mem.writeInt(u32, hdr[14..18], std.hash.Crc32.hash(payload), .little);
@@ -333,7 +333,7 @@ test "deflate roundtrip via flate.Compress" {
     try buf.appendSlice(gpa, cdata);
 
     const cd_start = buf.items.len;
-    var chdr: [46]u8 = [_]u8{0} ** 46;
+    var chdr: [46]u8 = @splat(0);
     std.mem.writeInt(u32, chdr[0..4], central_sig, .little);
     std.mem.writeInt(u16, chdr[10..12], 8, .little); // deflate
     std.mem.writeInt(u32, chdr[16..20], std.hash.Crc32.hash(payload), .little);
@@ -344,7 +344,7 @@ test "deflate roundtrip via flate.Compress" {
     try buf.appendSlice(gpa, "a.xml");
     const cd_size = buf.items.len - cd_start;
 
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
     std.mem.writeInt(u16, eocd[8..10], 1, .little);
     std.mem.writeInt(u16, eocd[10..12], 1, .little);
@@ -371,7 +371,7 @@ test "zip64 extra field overrides sentinel sizes and offset" {
     defer buf.deinit(gpa);
 
     // Local header: plain (zip64 only in the central record).
-    var lh: [30]u8 = [_]u8{0} ** 30;
+    var lh: [30]u8 = @splat(0);
     std.mem.writeInt(u32, lh[0..4], local_sig, .little);
     std.mem.writeInt(u32, lh[14..18], std.hash.Crc32.hash(payload), .little);
     std.mem.writeInt(u32, lh[18..22], payload.len, .little);
@@ -383,7 +383,7 @@ test "zip64 extra field overrides sentinel sizes and offset" {
 
     // Central record: all three fields sentineled, real values in extra 0x0001.
     const cd_start = buf.items.len;
-    var ch: [46]u8 = [_]u8{0} ** 46;
+    var ch: [46]u8 = @splat(0);
     std.mem.writeInt(u32, ch[0..4], central_sig, .little);
     std.mem.writeInt(u32, ch[16..20], std.hash.Crc32.hash(payload), .little);
     std.mem.writeInt(u32, ch[20..24], 0xFFFF_FFFF, .little);
@@ -393,7 +393,7 @@ test "zip64 extra field overrides sentinel sizes and offset" {
     std.mem.writeInt(u32, ch[42..46], 0xFFFF_FFFF, .little);
     try buf.appendSlice(gpa, &ch);
     try buf.appendSlice(gpa, "big.bin");
-    var extra: [28]u8 = [_]u8{0} ** 28;
+    var extra: [28]u8 = @splat(0);
     std.mem.writeInt(u16, extra[0..2], 0x0001, .little);
     std.mem.writeInt(u16, extra[2..4], 24, .little);
     std.mem.writeInt(u64, extra[4..12], payload.len, .little); // uncompressed
@@ -402,7 +402,7 @@ test "zip64 extra field overrides sentinel sizes and offset" {
     try buf.appendSlice(gpa, &extra);
     const cd_size = buf.items.len - cd_start;
 
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
     std.mem.writeInt(u16, eocd[8..10], 1, .little);
     std.mem.writeInt(u16, eocd[10..12], 1, .little);
@@ -510,7 +510,7 @@ test "data descriptor: zeroed local sizes, central directory authoritative" {
     defer buf.deinit(gpa);
 
     // Local header with flag bit 3: sizes/crc all zero.
-    var lh: [30]u8 = [_]u8{0} ** 30;
+    var lh: [30]u8 = @splat(0);
     std.mem.writeInt(u32, lh[0..4], local_sig, .little);
     std.mem.writeInt(u16, lh[6..8], 0x0008, .little);
     std.mem.writeInt(u16, lh[26..28], 5, .little);
@@ -518,7 +518,7 @@ test "data descriptor: zeroed local sizes, central directory authoritative" {
     try buf.appendSlice(gpa, "s.bin");
     try buf.appendSlice(gpa, payload);
     // Data descriptor (with signature form).
-    var dd: [16]u8 = [_]u8{0} ** 16;
+    var dd: [16]u8 = @splat(0);
     std.mem.writeInt(u32, dd[0..4], 0x08074b50, .little);
     std.mem.writeInt(u32, dd[4..8], std.hash.Crc32.hash(payload), .little);
     std.mem.writeInt(u32, dd[8..12], payload.len, .little);
@@ -526,7 +526,7 @@ test "data descriptor: zeroed local sizes, central directory authoritative" {
     try buf.appendSlice(gpa, &dd);
 
     const cd_start_pos = buf.items.len;
-    var ch: [46]u8 = [_]u8{0} ** 46;
+    var ch: [46]u8 = @splat(0);
     std.mem.writeInt(u32, ch[0..4], central_sig, .little);
     std.mem.writeInt(u16, ch[8..10], 0x0008, .little);
     std.mem.writeInt(u32, ch[16..20], std.hash.Crc32.hash(payload), .little);
@@ -537,7 +537,7 @@ test "data descriptor: zeroed local sizes, central directory authoritative" {
     try buf.appendSlice(gpa, "s.bin");
     const cd_size = buf.items.len - cd_start_pos;
 
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
     std.mem.writeInt(u16, eocd[8..10], 1, .little);
     std.mem.writeInt(u16, eocd[10..12], 1, .little);
@@ -554,7 +554,7 @@ test "data descriptor: zeroed local sizes, central directory authoritative" {
 
 test "empty archive opens with zero entries" {
     const gpa = testing.allocator;
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
 
     var ar = try Archive.open(gpa, &eocd);
@@ -571,7 +571,7 @@ test "local header name length differing from central record" {
 
     // Local header claims a 9-char name; central says 5. Data offset must
     // honor the local lengths.
-    var lh: [30]u8 = [_]u8{0} ** 30;
+    var lh: [30]u8 = @splat(0);
     std.mem.writeInt(u32, lh[0..4], local_sig, .little);
     std.mem.writeInt(u32, lh[14..18], std.hash.Crc32.hash(payload), .little);
     std.mem.writeInt(u32, lh[18..22], payload.len, .little);
@@ -582,7 +582,7 @@ test "local header name length differing from central record" {
     try buf.appendSlice(gpa, payload);
 
     const cd_start_pos = buf.items.len;
-    var ch: [46]u8 = [_]u8{0} ** 46;
+    var ch: [46]u8 = @splat(0);
     std.mem.writeInt(u32, ch[0..4], central_sig, .little);
     std.mem.writeInt(u32, ch[16..20], std.hash.Crc32.hash(payload), .little);
     std.mem.writeInt(u32, ch[20..24], payload.len, .little);
@@ -592,7 +592,7 @@ test "local header name length differing from central record" {
     try buf.appendSlice(gpa, "x.bin");
     const cd_size = buf.items.len - cd_start_pos;
 
-    var eocd: [22]u8 = [_]u8{0} ** 22;
+    var eocd: [22]u8 = @splat(0);
     std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
     std.mem.writeInt(u16, eocd[8..10], 1, .little);
     std.mem.writeInt(u16, eocd[10..12], 1, .little);
@@ -700,7 +700,7 @@ pub const Writer = struct {
             offset > 0xFFFF_FFFE;
         const version: u16 = if (needs64) 45 else 20;
 
-        var lh: [30]u8 = [_]u8{0} ** 30;
+        var lh: [30]u8 = @splat(0);
         std.mem.writeInt(u32, lh[0..4], local_sig, .little);
         std.mem.writeInt(u16, lh[4..6], version, .little);
         std.mem.writeInt(u16, lh[8..10], method, .little);
@@ -727,7 +727,7 @@ pub const Writer = struct {
         }
         try self.buf.appendSlice(gpa, payload);
 
-        var ch: [46]u8 = [_]u8{0} ** 46;
+        var ch: [46]u8 = @splat(0);
         std.mem.writeInt(u32, ch[0..4], central_sig, .little);
         std.mem.writeInt(u16, ch[4..6], version, .little); // version made by
         std.mem.writeInt(u16, ch[6..8], version, .little); // version needed
@@ -775,7 +775,7 @@ pub const Writer = struct {
 
         if (needs64) {
             const rec64_offset = self.buf.items.len;
-            var rec: [56]u8 = [_]u8{0} ** 56;
+            var rec: [56]u8 = @splat(0);
             std.mem.writeInt(u32, rec[0..4], eocd64_sig, .little);
             std.mem.writeInt(u64, rec[4..12], 44, .little); // size of remainder
             std.mem.writeInt(u16, rec[12..14], 45, .little); // version made by
@@ -786,14 +786,14 @@ pub const Writer = struct {
             std.mem.writeInt(u64, rec[48..56], cd_start, .little);
             try self.buf.appendSlice(gpa, &rec);
 
-            var loc: [20]u8 = [_]u8{0} ** 20;
+            var loc: [20]u8 = @splat(0);
             std.mem.writeInt(u32, loc[0..4], eocd64_locator_sig, .little);
             std.mem.writeInt(u64, loc[8..16], rec64_offset, .little);
             std.mem.writeInt(u32, loc[16..20], 1, .little); // total disks
             try self.buf.appendSlice(gpa, &loc);
         }
 
-        var eocd: [22]u8 = [_]u8{0} ** 22;
+        var eocd: [22]u8 = @splat(0);
         std.mem.writeInt(u32, eocd[0..4], eocd_sig, .little);
         if (needs64) {
             std.mem.writeInt(u16, eocd[8..10], 0xFFFF, .little);
@@ -817,7 +817,7 @@ test "writer: forced zip64 archives round-trip through our reader" {
     var w = Writer{ .force_zip64 = true };
     defer w.deinit(gpa);
 
-    const body = "zip64 payload that should deflate " ** 8;
+    const body = repeatStr("zip64 payload that should deflate ", 8);
     try w.addFile(gpa, "big/data.xml", body, .deflate);
     try w.addFile(gpa, "raw.bin", "\x00\x01\x02\x03", .store);
     const bytes = try w.finish(gpa);
@@ -868,4 +868,15 @@ test "writer: empty archive is a valid zip" {
     var ar = try Archive.open(gpa, bytes);
     defer ar.deinit(gpa);
     try testing.expectEqual(@as(usize, 0), ar.entries.len);
+}
+
+fn repeatStr(comptime s: []const u8, comptime n: usize) *const [s.len * n]u8 {
+    const T = struct {
+        const data = blk: {
+            var out: [s.len * n]u8 = undefined;
+            for (0..n) |i| @memcpy(out[i * s.len ..][0..s.len], s);
+            break :blk out;
+        };
+    };
+    return &T.data;
 }

@@ -252,7 +252,7 @@ test "parity: dom parse, navigate, mutate, serialize, reparse" {
 test "parity: zip writer deflates, auto-stores incompressible, crc-verifies" {
     const gpa = testing.allocator;
 
-    const compressible = "the same sentence repeated. " ** 200;
+    const compressible = repeatStr("the same sentence repeated. ", 200);
     const incompressible = "\x01\x7F\x3B\xC8\x99\x42\xEE\x10\xA5\x6D"; // short: deflate can't win
 
     var w = zip.Writer{};
@@ -289,7 +289,7 @@ test "parity: save raw-copies deflated entries without recompressing" {
     // Build a deflated source package with the writer...
     var w = zip.Writer{};
     defer w.deinit(gpa);
-    const payload = "<x>" ++ ("deflate me, repeatedly! " ** 100) ++ "</x>";
+    const payload = "<x>" ++ repeatStr("deflate me, repeatedly! ", 100) ++ "</x>";
     try w.addFile(gpa, "part.xml", payload, .deflate);
     const src = try w.finish(gpa);
     defer gpa.free(src);
@@ -653,4 +653,15 @@ test "parity: stream-write a worksheet part with OpenXmlWriter semantics" {
     defer csv.deinit(gpa);
     try wb.sheetToCsv(gpa, 0, &csv);
     try testing.expectEqualStrings("streamed\n", csv.items);
+}
+
+fn repeatStr(comptime s: []const u8, comptime n: usize) *const [s.len * n]u8 {
+    const T = struct {
+        const data = blk: {
+            var out: [s.len * n]u8 = undefined;
+            for (0..n) |i| @memcpy(out[i * s.len ..][0..s.len], s);
+            break :blk out;
+        };
+    };
+    return &T.data;
 }

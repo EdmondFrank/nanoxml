@@ -240,7 +240,7 @@ const VW: comptime_int = blk: {
     break :blk 16;
 };
 const Vec = @Vector(VW, u8);
-const Mask = std.meta.Int(.unsigned, VW);
+const Mask = if (VW == 32) u32 else u16;
 
 /// First index of `b` at or after `start`.
 pub fn indexOfBytePos(buf: []const u8, start: usize, b: u8) ?usize {
@@ -445,10 +445,10 @@ test "entity decoding" {
 test "SIMD scans match scalar behavior across boundaries" {
     const gpa = testing.allocator;
     // Place targets at every offset around the 16-byte lane edge.
-    var buf: [64]u8 = [_]u8{'a'} ** 64;
+    var buf: [64]u8 = @splat('a');
     var i: usize = 0;
     while (i < 64) : (i += 1) {
-        buf = [_]u8{'a'} ** 64;
+        buf = @splat('a');
         buf[i] = '<';
         const found = indexOfBytePos(&buf, 0, '<');
         try testing.expectEqual(@as(?usize, i), found);

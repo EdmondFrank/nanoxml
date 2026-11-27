@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) void {
 
     // Strip in fast/small builds (codedb pattern: smaller __TEXT, fewer
     // resident pages).
-    const strip_debug = optimize == .ReleaseFast or optimize == .ReleaseSmall;
+    const strip_debug = optimize == .fast or optimize == .small;
     const exe = b.addExecutable(.{
         .name = "nanoxml",
         .root_module = b.createModule(.{
@@ -30,7 +30,7 @@ pub fn build(b: *std.Build) void {
     b.getInstallStep().dependOn(&install_exe.step);
 
     const run_cmd = b.addRunArtifact(exe);
-    if (b.args) |args| run_cmd.addArgs(args);
+    run_cmd.addPassthruArgs();
     const run_step = b.step("run", "Run the nanoxml CLI");
     run_step.dependOn(&run_cmd.step);
 
